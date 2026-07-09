@@ -4,47 +4,40 @@ const API_BASE_URL = 'https://hospital-backend-api-zeta.vercel.app/api';
 // දත්ත ගෙනැවිත් Dashboard එක යාවත්කාලීන කරන Function එක
 async function fetchDashboardData() {
     try {
-        // 1. Backend එකෙන් දත්ත ඉල්ලා සිටීම (Fetching data)
-        const patientsRes = await fetch(`${API_BASE_URL}/patients`);
-        const patients = await patientsRes.json();
+        // 1. Backend එකෙන් දත්ත ඉල්ලා සිටීම
+        const [pRes, dRes, aRes] = await Promise.all([
+            fetch(`${API_BASE_URL}/patients`),
+            fetch(`${API_BASE_URL}/doctors`),
+            fetch(`${API_BASE_URL}/appointments`)
+        ]);
 
-        const doctorsRes = await fetch(`${API_BASE_URL}/doctors`);
-        const doctors = await doctorsRes.json();
+        const patients = await pRes.json();
+        const doctors = await dRes.json();
+        const appointments = await aRes.json();
 
-        const appointmentsRes = await fetch(`${API_BASE_URL}/appointments`);
-        const appointments = await appointmentsRes.json();
-
-        // 2. උඩ තියෙන කාඩ්පත් 3 (KPI Cards) යාවත්කාලීන කිරීම
-        document.getElementById('patientCount').innerText = patients.length;
-        document.getElementById('doctorCount').innerText = doctors.length;
-        document.getElementById('appointmentCount').innerText = appointments.length;
+        // 2. කාඩ්පත් යාවත්කාලීන කිරීම (දත්ත Array එකක් නම් විතරක් length එක ගන්න)
+        document.getElementById('patientCount').innerText = Array.isArray(patients) ? patients.length : 0;
+        document.getElementById('doctorCount').innerText = Array.isArray(doctors) ? doctors.length : 0;
+        document.getElementById('appointmentCount').innerText = Array.isArray(appointments) ? appointments.length : 0;
 
         // 3. රෝගීන්ගේ ලැයිස්තුව Table එකට ඇතුලත් කිරීම
         const tableBody = document.getElementById('patientsTableBody');
-        tableBody.innerHTML = ''; // "Loading data..." කෑල්ල අයින් කරනවා
+        tableBody.innerHTML = '';
 
-        // රෝගීන් කිසිවෙක් නැත්නම්
-        if (patients.length === 0) {
-            tableBody.innerHTML = `
-                <tr>
-                    <td colspan="4" class="px-6 py-4 text-center text-gray-500">දැනට රෝගීන් කිසිවෙකු ලියාපදිංචි වී නොමැත.</td>
-                </tr>`;
+        if (!Array.isArray(patients) || patients.length === 0) {
+            tableBody.innerHTML = `<tr><td colspan="4" class="px-6 py-4 text-center text-gray-500">දැනට රෝගීන් කිසිවෙකු ලියාපදිංචි වී නොමැත.</td></tr>`;
             return;
         }
 
-        // රෝගීන්ගේ දත්ත එකින් එක Table එකට දැමීම
         patients.forEach(patient => {
-            // දවස ලස්සනට හදාගැනීම
-            const dateAdded = new Date(patient.createdAt).toLocaleDateString();
-            
+            const dateAdded = patient.createdAt ? new Date(patient.createdAt).toLocaleDateString() : 'N/A';
             const row = `
                 <tr class="border-b border-gray-100 hover:bg-gray-50 transition-colors">
-                    <td class="px-6 py-4 font-medium text-gray-800">${patient.fullName}</td>
-                    <td class="px-6 py-4 text-gray-600">${patient.contactNumber}</td>
+                    <td class="px-6 py-4 font-medium text-gray-800">${patient.fullName || 'N/A'}</td>
+                    <td class="px-6 py-4 text-gray-600">${patient.contactNumber || 'N/A'}</td>
                     <td class="px-6 py-4 text-gray-600">${patient.gender || 'N/A'}</td>
                     <td class="px-6 py-4 text-gray-600">${dateAdded}</td>
-                </tr>
-            `;
+                </tr>`;
             tableBody.innerHTML += row;
         });
 
@@ -53,43 +46,42 @@ async function fetchDashboardData() {
         document.getElementById('patientsTableBody').innerHTML = `
             <tr>
                 <td colspan="4" class="px-6 py-4 text-center text-red-500 font-medium">
-                    දත්ත ලබාගැනීමට නොහැකි විය. කරුණාකර Backend Server එක ධාවනය වේදැයි පරීක්ෂා කරන්න.
+                    දත්ත ලබාගැනීමට නොහැකි විය. Backend Server එක ක්‍රියාත්මක දැයි පරීක්ෂා කරන්න.
                 </td>
             </tr>`;
     }
 }
 
-// පිටුව Load වෙද්දිම මේ Function එක වැඩ කරන්න සකස් කිරීම
+// පිටුව Load වෙද්දිම ක්‍රියාත්මක වීම
 document.addEventListener('DOMContentLoaded', fetchDashboardData);
 
-// --- Modal Handling (Popup Form) ---
+// --- Modal Handling ---
 const modal = document.getElementById('patientModal');
 const addPatientBtn = document.getElementById('addPatientBtn');
 const closeModalBtn = document.getElementById('closeModalBtn');
 const cancelModalBtn = document.getElementById('cancelModalBtn');
 const addPatientForm = document.getElementById('addPatientForm');
 
-// 1. Modal එක Open කිරීම
-addPatientBtn.addEventListener('click', () => {
-    modal.classList.remove('hidden');
-    modal.classList.add('flex');
-});
+if (addPatientBtn) {
+    addPatientBtn.addEventListener('click', () => {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+    });
+}
 
-// 2. Modal එක Close කිරීම
 const closeModal = () => {
     modal.classList.add('hidden');
     modal.classList.remove('flex');
-    addPatientForm.reset(); // Form එකේ ටයිප් කරපු ඒවා මකලා දානවා
+    addPatientForm.reset();
 };
 
-closeModalBtn.addEventListener('click', closeModal);
-cancelModalBtn.addEventListener('click', closeModal);
+if (closeModalBtn) closeModalBtn.addEventListener('click', closeModal);
+if (cancelModalBtn) cancelModalBtn.addEventListener('click', closeModal);
 
-// 3. Form එක Submit කරලා දත්ත Backend එකට යැවීම
+// Form Submit handling
 addPatientForm.addEventListener('submit', async (e) => {
-    e.preventDefault(); // Page එක refresh වෙන එක නවත්තනවා
+    e.preventDefault();
 
-    // Form එකේ තියෙන දත්ත ටික එකතු කිරීම
     const patientData = {
         fullName: document.getElementById('p_name').value,
         dateOfBirth: document.getElementById('p_dob').value,
@@ -99,19 +91,16 @@ addPatientForm.addEventListener('submit', async (e) => {
     };
 
     try {
-        // Backend API එකට POST request එකක් යැවීම (අපි Thunder Client එකෙන් කරා වගේ)
         const response = await fetch(`${API_BASE_URL}/patients/add`, {
             method: 'POST',
-            headers: {
-                'Content-Type': 'application/json'
-            },
+            headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(patientData)
         });
 
         if (response.ok) {
             alert("රෝගියා සාර්ථකව ඇතුලත් කරන ලදී!");
             closeModal();
-            fetchDashboardData(); // Dashboard එක update කිරීම (අලුත් දත්ත පෙන්වන්න)
+            fetchDashboardData();
         } else {
             alert("දෝෂයක් මතු විය!");
         }
